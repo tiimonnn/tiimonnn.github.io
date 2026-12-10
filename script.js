@@ -83,6 +83,83 @@
     save('likes', String(likes));
   });
 
+  /* ---- Guestbook (Supabase REST API; the publishable key is meant to be public) ---- */
+  var SB_URL = 'https://aywshixvddunvbulcpfk.supabase.co';
+  var SB_KEY = 'sb_publishable_TBBUVsnBzz3oKKnPGHGFmA_ZoOPyAyj';
+  var gbForm = document.getElementById('gb-form');
+  var gbList = document.getElementById('gb-list');
+  var gbStatus = document.getElementById('gb-status');
+  var gbSubmit = document.getElementById('gb-submit');
+  var gbMsgs = {
+    de: { loadErr: 'Einträge konnten nicht geladen werden.', sendErr: 'Senden fehlgeschlagen. Bitte später erneut versuchen.', ok: 'Danke für deinen Eintrag!', empty: 'Noch keine Einträge. Sei der Erste!' },
+    en: { loadErr: 'Could not load entries.', sendErr: 'Sending failed. Please try again later.', ok: 'Thanks for your entry!', empty: 'No entries yet. Be the first!' }
+  };
+
+  function renderEntries(entries) {
+    gbList.textContent = '';
+    if (!entries.length) {
+      var li = document.createElement('li');
+      li.className = 'gb-text';
+      li.textContent = gbMsgs[lang].empty;
+      gbList.appendChild(li);
+      return;
+    }
+    entries.forEach(function (e) {
+      var li = document.createElement('li');
+      li.className = 'gb-entry';
+      var meta = document.createElement('div');
+      meta.className = 'gb-meta';
+      var name = document.createElement('span');
+      name.className = 'gb-name';
+      name.textContent = e.name;
+      var date = document.createElement('span');
+      date.textContent = ' · ' + new Date(e.created_at).toLocaleDateString(lang);
+      meta.appendChild(name);
+      meta.appendChild(date);
+      var text = document.createElement('p');
+      text.className = 'gb-text';
+      text.textContent = e.message;
+      li.appendChild(meta);
+      li.appendChild(text);
+      gbList.appendChild(li);
+    });
+  }
+
+  function loadEntries() {
+    fetch(SB_URL + '/rest/v1/guestbook?select=name,message,created_at&order=created_at.desc&limit=100', {
+      headers: { apikey: SB_KEY }
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(renderEntries).catch(function () {
+      gbStatus.textContent = gbMsgs[lang].loadErr;
+    });
+  }
+
+  gbForm.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = document.getElementById('gb-name').value.trim();
+    var message = document.getElementById('gb-message').value.trim();
+    if (!name || !message) return;
+    gbSubmit.disabled = true;
+    gbStatus.textContent = '';
+    fetch(SB_URL + '/rest/v1/guestbook', {
+      method: 'POST',
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ name: name, message: message })
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      gbForm.reset();
+      gbStatus.textContent = gbMsgs[lang].ok;
+      loadEntries();
+    }).catch(function () {
+      gbStatus.textContent = gbMsgs[lang].sendErr;
+    }).then(function () {
+      gbSubmit.disabled = false;
+    });
+  });
+  loadEntries();
+
   /* ---- Scroll reveal ---- */
   var reveals = document.querySelectorAll('.reveal');
   if ('IntersectionObserver' in window && !reduceMotion) {

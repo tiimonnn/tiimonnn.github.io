@@ -122,6 +122,36 @@ h2 { font-family: var(--mono); font-size: 1.6rem; margin: 0 0 1rem; }
 .card:hover { transform: translateY(-3px); border-color: var(--accent); }
 .icon { color: var(--accent); font-weight: 700; }
 
+.gb-form { display: grid; gap: .75rem; margin-bottom: 1.5rem; }
+.gb-form label { display: grid; gap: .25rem; font-family: var(--mono); font-size: .9rem; color: var(--muted); }
+.gb-form input, .gb-form textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: .5rem .6rem;
+  resize: vertical;
+}
+.gb-form button {
+  justify-self: start;
+  font: inherit;
+  padding: .4rem 1.1rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.gb-form button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.gb-form button:disabled { opacity: .6; cursor: default; }
+.gb-status { margin: 0; min-height: 1.5em; font-size: .9rem; color: var(--muted); }
+.gb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.gb-entry { padding: .9rem 1.1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.gb-meta { font-family: var(--mono); font-size: .85rem; color: var(--muted); }
+.gb-name { color: var(--accent); font-weight: 700; }
+.gb-text { margin: .3rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 .like-section { padding-top: 1rem; }
 .like-btn {
   display: inline-flex;

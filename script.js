@@ -61,6 +61,8 @@
     var text = tagline.getAttribute('data-' + l);
     if (animate) typeTagline(text); else tagline.textContent = text;
     langBtn.textContent = l === 'de' ? 'EN' : 'DE';
+    var lb = document.getElementById('like-btn');
+    if (lb) lb.setAttribute('aria-label', lb.getAttribute('data-aria-' + l));
   }
   langBtn.addEventListener('click', function () {
     var next = lang === 'de' ? 'en' : 'de';
@@ -68,6 +70,18 @@
     save('lang', next);
   });
   applyLang(lang, true);
+
+  /* ---- Like button (count stored in this browser's localStorage) ---- */
+  var likeBtn = document.getElementById('like-btn');
+  var likeCount = document.getElementById('like-count');
+  var likes = parseInt(load('likes'), 10);
+  if (!(likes >= 0)) likes = 0;
+  likeCount.textContent = likes;
+  likeBtn.addEventListener('click', function () {
+    likes++;
+    likeCount.textContent = likes;
+    save('likes', String(likes));
+  });
 
   /* ---- Scroll reveal ---- */
   var reveals = document.querySelectorAll('.reveal');

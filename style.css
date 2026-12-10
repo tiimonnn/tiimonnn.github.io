@@ -1,10 +1,10 @@
 :root {
-  --bg: #ff8fc7;
-  --surface: #ffb3da;
-  --text: #4a0030;
-  --muted: #8a1a5c;
-  --accent: #c2007a;
-  --border: #e0589f;
+  --bg: #000000;
+  --surface: #121212;
+  --text: #f5f5f5;
+  --muted: #b5b5b5;
+  --accent: #ff4fa8;
+  --border: #333333;
   --mono: "Comic Sans MS", "Comic Sans", "Chalkboard SE", "Comic Neue", cursive;
   --sans: "Comic Sans MS", "Comic Sans", "Chalkboard SE", "Comic Neue", cursive;
 }
@@ -121,6 +121,25 @@ h2 { font-family: var(--mono); font-size: 1.6rem; margin: 0 0 1rem; }
 }
 .card:hover { transform: translateY(-3px); border-color: var(--accent); }
 .icon { color: var(--accent); font-weight: 700; }
+
+.like-section { padding-top: 1rem; }
+.like-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  font: inherit;
+  font-size: 1.2rem;
+  padding: .5rem 1.25rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform .15s, border-color .2s;
+}
+.like-btn:hover { border-color: var(--accent); }
+.like-btn:active { transform: scale(.94); }
+.like-btn .heart { color: var(--accent); }
 
 footer {
   display: flex;

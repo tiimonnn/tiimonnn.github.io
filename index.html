@@ -1,76 +1,30 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="dark">
+<html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Timon</title>
-  <meta name="description" content="Persönliche Website von Timon / Personal website of Timon">
+  <title>Kuchenliebe</title>
+  <meta name="description" content="Einfache Kuchenrezepte zum Nachbacken, mit Suche und Bewertungen.">
   <link rel="stylesheet" href="style.css">
+  <script defer src="recipes.js"></script>
   <script defer src="script.js"></script>
 </head>
 <body>
-  <header class="nav">
-    <a class="brand" href="#hero">timon<span class="cursor-static">_</span></a>
-    <nav aria-label="Navigation">
-      <a href="#hero" data-de="Start" data-en="Home">Start</a>
-      <a href="#about" data-de="Über mich" data-en="About">Über mich</a>
-      <a href="#interests" data-de="Interessen" data-en="Interests">Interessen</a>
-    </nav>
-    <div class="controls">
-      <button id="lang-toggle" type="button" aria-label="Sprache wechseln / Switch language">EN</button>
-      <button id="theme-toggle" type="button" aria-label="Theme wechseln / Switch theme">☾</button>
-    </div>
+  <header class="top">
+    <a class="logo" href="#/">🍰 Kuchenliebe</a>
+    <form class="search" role="search" id="search-form">
+      <label for="search" class="sr-only">Rezepte suchen</label>
+      <input id="search" type="search" placeholder="Rezept oder Zutat suchen …" autocomplete="off">
+    </form>
   </header>
 
-  <main>
-    <section id="hero" class="hero">
-      <p class="prompt">$ whoami</p>
-      <h1>Timon</h1>
-      <p class="tagline"><span id="tagline" data-de="Neugierig, kreativ und immer unterwegs." data-en="Curious, creative and always on the move.">Neugierig, kreativ und immer unterwegs.</span><span class="cursor" aria-hidden="true">_</span></p>
-    </section>
-
-    <section id="about" class="reveal">
-      <h2><span class="hash">#</span> <span data-de="Über mich" data-en="About me">Über mich</span></h2>
-      <p data-de="Ich bin Timon. Ich liebe es, neue Orte zu entdecken, Dinge auszuprobieren und danach bei einem guten Kaffee darüber zu erzählen." data-en="I'm Timon. I love discovering new places, trying new things and then talking about them over a good coffee.">Ich bin Timon. Ich liebe es, neue Orte zu entdecken, Dinge auszuprobieren und danach bei einem guten Kaffee darüber zu erzählen.</p>
-    </section>
-
-    <section id="interests" class="reveal">
-      <h2><span class="hash">#</span> <span data-de="Interessen" data-en="Interests">Interessen</span></h2>
-      <ul class="cards">
-        <li class="card"><span class="icon" aria-hidden="true">&gt;</span><span data-de="Klettern" data-en="Climbing">Klettern</span></li>
-        <li class="card"><span class="icon" aria-hidden="true">&gt;</span><span data-de="Fotografie" data-en="Photography">Fotografie</span></li>
-        <li class="card"><span class="icon" aria-hidden="true">&gt;</span><span data-de="Backen" data-en="Baking">Backen</span></li>
-      </ul>
-    </section>
-
-    <section id="guestbook" class="reveal">
-      <h2><span class="hash">#</span> <span data-de="Gästebuch" data-en="Guestbook">Gästebuch</span></h2>
-      <form id="gb-form" class="gb-form">
-        <label>
-          <span data-de="Name" data-en="Name">Name</span>
-          <input id="gb-name" type="text" maxlength="50" required autocomplete="off">
-        </label>
-        <label>
-          <span data-de="Nachricht" data-en="Message">Nachricht</span>
-          <textarea id="gb-message" maxlength="500" rows="3" required></textarea>
-        </label>
-        <button id="gb-submit" type="submit" data-de="Eintragen" data-en="Sign">Eintragen</button>
-        <p id="gb-status" class="gb-status" role="status"></p>
-      </form>
-      <ul id="gb-list" class="gb-list"></ul>
-    </section>
-
-    <section id="like" class="reveal like-section">
-      <button id="like-btn" class="like-btn" type="button" aria-label="Gefällt mir / Like" data-aria-de="Gefällt mir" data-aria-en="Like">
-        <span class="heart" aria-hidden="true">♥</span>
-        <span id="like-count" aria-live="polite">0</span>
-      </button>
-    </section>
+  <main id="app">
+    <noscript><p class="notice">Bitte aktiviere JavaScript, um die Rezepte zu sehen.</p></noscript>
   </main>
 
   <footer>
-    <span>© Timon</span>
-    <a href="#hero" data-de="Nach oben ↑" data-en="Back to top ↑">Nach oben ↑</a>
+    <span>Kuchenliebe</span>
+    <a href="#/">Zur Übersicht</a>
   </footer>
 </body>
 </html>

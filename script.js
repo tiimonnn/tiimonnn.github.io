@@ -1,194 +1,224 @@
 (function () {
-  var root = document.documentElement;
-  root.classList.add('js');
+  'use strict';
 
-  function load(key) {
-    try { return localStorage.getItem(key); } catch (e) { return null; }
-  }
-  function save(key, value) {
-    try { localStorage.setItem(key, value); } catch (e) { /* ignore */ }
-  }
-
-  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  /* ---- Theme ---- */
-  var themeBtn = document.getElementById('theme-toggle');
-  var theme = load('theme');
-  if (theme !== 'light' && theme !== 'dark') {
-    theme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-  }
-  function applyTheme(t) {
-    theme = t;
-    root.setAttribute('data-theme', t);
-    themeBtn.textContent = t === 'dark' ? '☾' : '☀';
-  }
-  themeBtn.addEventListener('click', function () {
-    var next = theme === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
-    save('theme', next);
-  });
-  applyTheme(theme);
-
-  /* ---- Language ---- */
-  var langBtn = document.getElementById('lang-toggle');
-  var lang = load('lang');
-  if (lang !== 'de' && lang !== 'en') {
-    lang = /^en/i.test(navigator.language || '') ? 'en' : 'de';
-  }
-
-  var tagline = document.getElementById('tagline');
-  var typingTimer = null;
-
-  function typeTagline(text) {
-    clearInterval(typingTimer);
-    if (reduceMotion) { tagline.textContent = text; return; }
-    var i = 0;
-    tagline.textContent = '';
-    typingTimer = setInterval(function () {
-      i++;
-      tagline.textContent = text.slice(0, i);
-      if (i >= text.length) clearInterval(typingTimer);
-    }, 40);
-  }
-
-  function applyLang(l, animate) {
-    lang = l;
-    root.setAttribute('lang', l);
-    document.querySelectorAll('[data-de]').forEach(function (el) {
-      if (el === tagline) return;
-      el.textContent = el.getAttribute('data-' + l);
-    });
-    var text = tagline.getAttribute('data-' + l);
-    if (animate) typeTagline(text); else tagline.textContent = text;
-    langBtn.textContent = l === 'de' ? 'EN' : 'DE';
-    var lb = document.getElementById('like-btn');
-    if (lb) lb.setAttribute('aria-label', lb.getAttribute('data-aria-' + l));
-  }
-  langBtn.addEventListener('click', function () {
-    var next = lang === 'de' ? 'en' : 'de';
-    applyLang(next, false);
-    save('lang', next);
-  });
-  applyLang(lang, true);
-
-  /* ---- Like button (count stored in this browser's localStorage) ---- */
-  var likeBtn = document.getElementById('like-btn');
-  var likeCount = document.getElementById('like-count');
-  var likes = parseInt(load('likes'), 10);
-  if (!(likes >= 0)) likes = 0;
-  likeCount.textContent = likes;
-  likeBtn.addEventListener('click', function () {
-    likes++;
-    likeCount.textContent = likes;
-    save('likes', String(likes));
-  });
-
-  /* ---- Guestbook (Supabase REST API; the publishable key is meant to be public) ---- */
+  // Supabase: the publishable key is meant to be public. Access is limited by database rules.
   var SB_URL = 'https://aywshixvddunvbulcpfk.supabase.co';
   var SB_KEY = 'sb_publishable_TBBUVsnBzz3oKKnPGHGFmA_ZoOPyAyj';
-  var gbForm = document.getElementById('gb-form');
-  var gbList = document.getElementById('gb-list');
-  var gbStatus = document.getElementById('gb-status');
-  var gbSubmit = document.getElementById('gb-submit');
-  var gbMsgs = {
-    de: { loadErr: 'Einträge konnten nicht geladen werden.', sendErr: 'Senden fehlgeschlagen. Bitte später erneut versuchen.', ok: 'Danke für deinen Eintrag!', empty: 'Noch keine Einträge. Sei der Erste!' },
-    en: { loadErr: 'Could not load entries.', sendErr: 'Sending failed. Please try again later.', ok: 'Thanks for your entry!', empty: 'No entries yet. Be the first!' }
-  };
 
-  function renderEntries(entries) {
-    gbList.textContent = '';
-    if (!entries.length) {
-      var li = document.createElement('li');
-      li.className = 'gb-text';
-      li.textContent = gbMsgs[lang].empty;
-      gbList.appendChild(li);
+  var recipes = window.RECIPES || [];
+  var app = document.getElementById('app');
+  var searchInput = document.getElementById('search');
+  var searchForm = document.getElementById('search-form');
+  var query = '';
+
+  /* ---- DOM helper: only textContent, never innerHTML ---- */
+  function el(tag, props, children) {
+    var node = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        if (k === 'text') node.textContent = props[k];
+        else if (k === 'class') node.className = props[k];
+        else node.setAttribute(k, props[k]);
+      });
+    }
+    (children || []).forEach(function (c) { if (c) node.appendChild(c); });
+    return node;
+  }
+
+  function starText(n) {
+    n = Math.max(0, Math.min(5, Math.round(n)));
+    return '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
+  }
+
+  /* ---- Search ---- */
+  function matches(r, q) {
+    var hay = [r.title, r.description].concat(r.ingredients).join(' ').toLowerCase();
+    return q.split(/\s+/).every(function (word) { return hay.indexOf(word) !== -1; });
+  }
+
+  searchForm.addEventListener('submit', function (e) { e.preventDefault(); });
+  searchInput.addEventListener('input', function () {
+    query = searchInput.value.trim().toLowerCase();
+    if (location.hash !== '' && location.hash !== '#/') {
+      location.hash = '#/'; // hashchange renders the filtered overview
+    } else {
+      renderHome();
+    }
+  });
+
+  /* ---- Overview ---- */
+  function renderHome() {
+    var list = query ? recipes.filter(function (r) { return matches(r, query); }) : recipes;
+    app.textContent = '';
+    app.appendChild(el('h1', { text: query ? 'Suchergebnisse' : 'Kuchenrezepte' }));
+    app.appendChild(el('p', {
+      class: 'lead',
+      text: query
+        ? list.length + (list.length === 1 ? ' Rezept' : ' Rezepte') + ' für „' + searchInput.value.trim() + '“'
+        : 'Such dir einen Kuchen aus und leg los.'
+    }));
+    if (!list.length) {
+      app.appendChild(el('p', { class: 'notice', text: 'Nichts gefunden. Probier ein anderes Wort, z. B. „Schoko“ oder „Mehl“.' }));
       return;
     }
-    entries.forEach(function (e) {
-      var li = document.createElement('li');
-      li.className = 'gb-entry';
-      var meta = document.createElement('div');
-      meta.className = 'gb-meta';
-      var name = document.createElement('span');
-      name.className = 'gb-name';
-      name.textContent = e.name;
-      var date = document.createElement('span');
-      date.textContent = ' · ' + new Date(e.created_at).toLocaleDateString(lang);
-      meta.appendChild(name);
-      meta.appendChild(date);
-      var text = document.createElement('p');
-      text.className = 'gb-text';
-      text.textContent = e.message;
-      li.appendChild(meta);
-      li.appendChild(text);
-      gbList.appendChild(li);
+    var ul = el('ul', { class: 'cards' });
+    list.forEach(function (r) {
+      var card = el('a', { class: 'card', href: '#/rezept/' + r.id }, [
+        el('div', { class: 'card-art', style: 'background:' + r.color, 'aria-hidden': 'true', text: r.emoji }),
+        el('div', { class: 'card-body' }, [
+          el('h2', { text: r.title }),
+          el('p', { text: r.description }),
+          el('span', { class: 'badge', text: '⏱ ' + r.time })
+        ])
+      ]);
+      ul.appendChild(el('li', null, [card]));
     });
+    app.appendChild(ul);
   }
 
-  function loadEntries() {
-    fetch(SB_URL + '/rest/v1/guestbook?select=name,message,created_at&order=created_at.desc&limit=100', {
-      headers: { apikey: SB_KEY }
-    }).then(function (r) {
-      if (!r.ok) throw new Error(r.status);
-      return r.json();
-    }).then(renderEntries).catch(function () {
-      gbStatus.textContent = gbMsgs[lang].loadErr;
-    });
+  /* ---- Recipe page ---- */
+  function renderRecipe(r) {
+    app.textContent = '';
+    app.appendChild(el('a', { class: 'back', href: '#/', text: '← Alle Rezepte' }));
+
+    var hero = el('div', { class: 'recipe-hero', style: 'background:' + r.color }, [
+      el('span', { class: 'emoji', 'aria-hidden': 'true', text: r.emoji }),
+      el('div', null, [
+        el('h1', { text: r.title }),
+        el('p', { class: 'lead', style: 'margin:0', text: r.description }),
+        el('div', { class: 'meta' }, [
+          el('span', { class: 'badge', text: '⏱ ' + r.time }),
+          el('span', { class: 'badge', text: '🍽 ' + r.servings })
+        ])
+      ])
+    ]);
+    app.appendChild(hero);
+
+    var ing = el('ul', { class: 'ingredients' });
+    r.ingredients.forEach(function (t) { ing.appendChild(el('li', { text: t })); });
+    var steps = el('ol', { class: 'steps' });
+    r.steps.forEach(function (t) { steps.appendChild(el('li', { text: t })); });
+    app.appendChild(el('div', { class: 'recipe-cols' }, [
+      el('section', null, [el('h2', { text: 'Zutaten' }), ing]),
+      el('section', null, [el('h2', { text: 'Zubereitung' }), steps])
+    ]));
+
+    app.appendChild(buildRatings(r));
   }
 
-  gbForm.addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    var name = document.getElementById('gb-name').value.trim();
-    var message = document.getElementById('gb-message').value.trim();
-    if (!name || !message) return;
-    gbSubmit.disabled = true;
-    gbStatus.textContent = '';
-    fetch(SB_URL + '/rest/v1/guestbook', {
-      method: 'POST',
-      headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ name: name, message: message })
-    }).then(function (r) {
-      if (!r.ok) throw new Error(r.status);
-      gbForm.reset();
-      gbStatus.textContent = gbMsgs[lang].ok;
-      loadEntries();
-    }).catch(function () {
-      gbStatus.textContent = gbMsgs[lang].sendErr;
-    }).then(function () {
-      gbSubmit.disabled = false;
-    });
-  });
-  loadEntries();
+  /* ---- Ratings ---- */
+  function buildRatings(r) {
+    var summary = el('div', { class: 'rating-sum' });
+    var list = el('ul', { class: 'rating-list' });
+    var status = el('p', { class: 'status', role: 'status' });
 
-  /* ---- Scroll reveal ---- */
-  var reveals = document.querySelectorAll('.reveal');
-  if ('IntersectionObserver' in window && !reduceMotion) {
-    var revealObs = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          revealObs.unobserve(entry.target);
-        }
+    function renderList(items) {
+      summary.textContent = '';
+      list.textContent = '';
+      if (!items.length) {
+        summary.appendChild(el('span', { text: 'Noch keine Bewertungen. Sei der Erste!' }));
+        return;
+      }
+      var avg = items.reduce(function (s, i) { return s + i.stars; }, 0) / items.length;
+      summary.appendChild(el('span', { class: 'stars', role: 'img', 'aria-label': avg.toFixed(1) + ' von 5 Sternen', text: starText(avg) }));
+      summary.appendChild(el('span', { text: avg.toFixed(1).replace('.', ',') + ' von 5 (' + items.length + (items.length === 1 ? ' Bewertung)' : ' Bewertungen)') }));
+      items.forEach(function (i) {
+        list.appendChild(el('li', { class: 'rating' }, [
+          el('div', { class: 'rating-head' }, [
+            el('span', { class: 'rating-name', text: i.name }),
+            el('span', { class: 'stars', role: 'img', 'aria-label': i.stars + ' von 5 Sternen', text: starText(i.stars) }),
+            el('span', { class: 'rating-date', text: new Date(i.created_at).toLocaleDateString('de-DE') })
+          ]),
+          el('p', { class: 'rating-text', text: i.comment })
+        ]));
       });
-    }, { threshold: 0.15 });
-    reveals.forEach(function (el) { revealObs.observe(el); });
-  } else {
-    reveals.forEach(function (el) { el.classList.add('visible'); });
+    }
+
+    function load() {
+      fetch(SB_URL + '/rest/v1/ratings?recipe_id=eq.' + encodeURIComponent(r.id) +
+        '&select=name,stars,comment,created_at&order=created_at.desc&limit=200', {
+        headers: { apikey: SB_KEY }
+      }).then(function (res) {
+        if (!res.ok) throw new Error(res.status);
+        return res.json();
+      }).then(function (items) {
+        if (currentId() === r.id) renderList(items); // ignore late answers after navigating away
+      }).catch(function () {
+        summary.textContent = 'Bewertungen konnten nicht geladen werden.';
+      });
+    }
+
+    // Form
+    var nameInput = el('input', { type: 'text', id: 'rt-name', maxlength: '50', required: '', autocomplete: 'off' });
+    var textInput = el('textarea', { id: 'rt-text', maxlength: '500', rows: '3', required: '' });
+    var pick = el('div', { class: 'star-pick' });
+    for (var s = 1; s <= 5; s++) {
+      var radio = el('input', { type: 'radio', name: 'stars', value: String(s), required: '' });
+      pick.appendChild(el('label', null, [radio, el('span', { text: s + ' ★' })]));
+    }
+    var submit = el('button', { class: 'btn', type: 'submit', text: 'Bewertung abschicken' });
+    var form = el('form', { class: 'form' }, [
+      el('h3', { text: 'Deine Bewertung' }),
+      el('label', { for: 'rt-name', text: 'Name' }),
+      nameInput,
+      el('fieldset', null, [el('legend', { text: 'Sterne' }), pick]),
+      el('label', { for: 'rt-text', text: 'Kommentar' }),
+      textInput,
+      submit,
+      status
+    ]);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var checked = form.querySelector('input[name="stars"]:checked');
+      var name = nameInput.value.trim();
+      var comment = textInput.value.trim();
+      if (!checked || !name || !comment) return;
+      submit.disabled = true;
+      status.textContent = '';
+      fetch(SB_URL + '/rest/v1/ratings', {
+        method: 'POST',
+        headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ recipe_id: r.id, name: name, stars: parseInt(checked.value, 10), comment: comment })
+      }).then(function (res) {
+        if (!res.ok) throw new Error(res.status);
+        form.reset();
+        status.textContent = 'Danke für deine Bewertung!';
+        load();
+      }).catch(function () {
+        status.textContent = 'Senden fehlgeschlagen. Bitte versuche es später noch einmal.';
+      }).then(function () {
+        submit.disabled = false;
+      });
+    });
+
+    load();
+    return el('section', null, [el('h2', { text: 'Bewertungen' }), summary, list, form]);
   }
 
-  /* ---- Active nav link ---- */
-  var links = document.querySelectorAll('.nav nav a');
-  var sections = document.querySelectorAll('main section');
-  if ('IntersectionObserver' in window) {
-    var navObs = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          links.forEach(function (a) {
-            a.classList.toggle('active', a.getAttribute('href') === '#' + entry.target.id);
-          });
-        }
-      });
-    }, { rootMargin: '-40% 0px -55% 0px' });
-    sections.forEach(function (s) { navObs.observe(s); });
+  /* ---- Router ---- */
+  function currentId() {
+    var m = /^#\/rezept\/([^/]+)$/.exec(location.hash);
+    return m ? decodeURIComponent(m[1]) : null;
   }
+
+  function route() {
+    var id = currentId();
+    if (id === null) {
+      if (!query) searchInput.value = '';
+      renderHome();
+    } else {
+      var r = recipes.filter(function (x) { return x.id === id; })[0];
+      if (r) {
+        renderRecipe(r);
+      } else {
+        app.textContent = '';
+        app.appendChild(el('p', { class: 'notice', text: 'Dieses Rezept gibt es nicht.' }));
+        app.appendChild(el('a', { href: '#/', text: '← Alle Rezepte' }));
+      }
+    }
+    window.scrollTo(0, 0);
+  }
+
+  window.addEventListener('hashchange', route);
+  route();
 })();

@@ -64,6 +64,26 @@
     return text + ' ' + (isOne && ing.s ? ing.s : ing.n);
   }
 
+  /* ---- Quick menu (left side): one click opens a recipe ---- */
+  var quickList = document.getElementById('quick-list');
+  var quickLinks = [];
+
+  function addQuickLink(href, text) {
+    var a = el('a', { href: href, text: text });
+    quickLinks.push(a);
+    quickList.appendChild(el('li', null, [a]));
+  }
+  addQuickLink('#/', '🏠 Alle Rezepte');
+  recipes.forEach(function (r) { addQuickLink('#/rezept/' + r.id, r.emoji + ' ' + r.title); });
+
+  function markQuick() {
+    var hash = location.hash || '#/';
+    quickLinks.forEach(function (a) {
+      if (a.getAttribute('href') === hash) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+  }
+
   /* ---- Search ---- */
   function matches(r, q) {
     var hay = [r.title, r.description].concat(r.ingredients.map(function (i) { return i.n; })).join(' ').toLowerCase();
@@ -285,6 +305,7 @@
         app.appendChild(el('a', { href: '#/', text: '← Alle Rezepte' }));
       }
     }
+    markQuick();
     window.scrollTo(0, 0);
   }
 

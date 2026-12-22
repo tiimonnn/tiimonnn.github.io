@@ -30,9 +30,43 @@
     return '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
   }
 
+  /* ---- Portion scaling ---- */
+  var FRAC = { 0.25: '¼', 0.5: '½', 0.75: '¾' };
+
+  function roundCount(x, step) {
+    return Math.max(step, Math.round(x / step) * step);
+  }
+
+  function fmtCount(q) {
+    var whole = Math.floor(q);
+    var frac = FRAC[q - whole] || '';
+    return (whole ? String(whole) : '') + frac;
+  }
+
+  function fmtMetric(x, unit) {
+    var step = x >= 100 ? 5 : 1;
+    var v = Math.max(step, Math.round(x / step) * step);
+    if (v >= 1000) {
+      var big = Math.round(v / 10) / 100; // kg or l with up to two decimals
+      return String(big).replace('.', ',') + ' ' + (unit === 'g' ? 'kg' : 'l');
+    }
+    return v + ' ' + unit;
+  }
+
+  function ingredientText(ing, factor) {
+    var amount = ing.a * factor;
+    var metric = ing.u === 'g' || ing.u === 'ml';
+    // whole things (eggs, apples, ...) in halves, spoons and pinches in quarters
+    var q = metric ? 0 : roundCount(amount, !ing.u && ing.s ? 0.5 : 0.25);
+    var text = metric ? fmtMetric(amount, ing.u) : fmtCount(q);
+    var isOne = !metric && q <= 1;
+    if (!metric && ing.u) text += ' ' + (isOne && ing.us ? ing.us : ing.u);
+    return text + ' ' + (isOne && ing.s ? ing.s : ing.n);
+  }
+
   /* ---- Search ---- */
   function matches(r, q) {
-    var hay = [r.title, r.description].concat(r.ingredients).join(' ').toLowerCase();
+    var hay = [r.title, r.description].concat(r.ingredients.map(function (i) { return i.n; })).join(' ').toLowerCase();
     return q.split(/\s+/).every(function (word) { return hay.indexOf(word) !== -1; });
   }
 
@@ -87,19 +121,54 @@
         el('h1', { text: r.title }),
         el('p', { class: 'lead', style: 'margin:0', text: r.description }),
         el('div', { class: 'meta' }, [
-          el('span', { class: 'badge', text: '⏱ ' + r.time }),
-          el('span', { class: 'badge', text: '🍽 ' + r.servings })
+          el('span', { class: 'badge', text: '⏱ ' + r.time })
         ])
       ])
     ]);
     app.appendChild(hero);
 
     var ing = el('ul', { class: 'ingredients' });
-    r.ingredients.forEach(function (t) { ing.appendChild(el('li', { text: t })); });
+    var portions = r.servings.n;
+
+    function renderIngredients() {
+      ing.textContent = '';
+      var factor = portions / r.servings.n;
+      r.ingredients.forEach(function (i) { ing.appendChild(el('li', { text: ingredientText(i, factor) })); });
+    }
+
+    var unit = el('span', { class: 'portion-unit' });
+    var input = el('input', { type: 'number', id: 'portions', min: '1', max: '99', step: '1', value: String(portions), inputmode: 'numeric' });
+    var minus = el('button', { type: 'button', class: 'step-btn', 'aria-label': 'Eine Portion weniger', text: '−' });
+    var plus = el('button', { type: 'button', class: 'step-btn', 'aria-label': 'Eine Portion mehr', text: '+' });
+
+    function setPortions(n) {
+      portions = Math.max(1, Math.min(99, n));
+      input.value = String(portions);
+      unit.textContent = portions === 1 ? r.servings.one : r.servings.many;
+      renderIngredients();
+    }
+    minus.addEventListener('click', function () { setPortions(portions - 1); });
+    plus.addEventListener('click', function () { setPortions(portions + 1); });
+    input.addEventListener('input', function () {
+      var n = parseInt(input.value, 10);
+      if (n >= 1) {
+        portions = Math.min(99, n);
+        unit.textContent = portions === 1 ? r.servings.one : r.servings.many;
+        renderIngredients();
+      }
+    });
+    input.addEventListener('change', function () { setPortions(parseInt(input.value, 10) || r.servings.n); });
+    setPortions(portions);
+
+    var picker = el('div', { class: 'portion' }, [
+      el('label', { for: 'portions', text: 'Portionen' }),
+      el('div', { class: 'portion-row' }, [minus, input, plus, unit]),
+      el('p', { class: 'portion-note', text: 'Rezept gilt für ' + r.servings.n + ' ' + r.servings.many + '. Bei anderen Mengen die Backzeit im Auge behalten und eine passende Form nehmen.' })
+    ]);
     var steps = el('ol', { class: 'steps' });
     r.steps.forEach(function (t) { steps.appendChild(el('li', { text: t })); });
     app.appendChild(el('div', { class: 'recipe-cols' }, [
-      el('section', null, [el('h2', { text: 'Zutaten' }), ing]),
+      el('section', null, [el('h2', { text: 'Zutaten' }), picker, ing]),
       el('section', null, [el('h2', { text: 'Zubereitung' }), steps])
     ]));
 

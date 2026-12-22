@@ -1,4 +1,4 @@
-# SPEC: Kuchenliebe (Rezeptwebsite)
+# SPEC: Kuchenküche (Rezeptwebsite)
 
 ## Ziel
 Eine schlichte, farbenfrohe Rezeptwebsite für Kuchen. Besucher stöbern in Rezepten, öffnen eins und können es bewerten und kommentieren.
